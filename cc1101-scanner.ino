@@ -8,23 +8,10 @@
 #define CSN_PIN  5
 #define GDO0_PIN 4
 
-// Поріг чутливості (dBm). Якщо забагато шумів — підніміть до -70 або -65
-const int RSSI_THRESHOLD = -75;
+const float TARGET_FREQ = 433.92;
+const int TRIGGER_DELTA = 4; // чутливий поріг: спрацює при підйомі сигналу навіть на +4 dBm від фону
 
-// Крок у МГц (широка смуга 540 кГц дозволяє робити великий крок 0.40 МГц без пропусків)
-const float STEP_FREQ = 0.40;
-
-struct Band {
-  float startFreq;
-  float endFreq;
-};
-
-// Усі 3 робочі піддіапазони чипа CC1101
-Band bands[] = {
-  {300.0, 348.0},
-  {387.0, 464.0},
-  {779.0, 928.0}
-};
+int noiseFloor = -95;
 
 void setup() {
   Serial.begin(115200);
@@ -36,40 +23,42 @@ void setup() {
   if (ELECHOUSE_cc1101.getCC1101()) {
     Serial.println("OK: CC1101 підключено!");
   } else {
-    Serial.println("УВАГА: getCC1101() повернув false, продовжуємо...");
+    Serial.println("УВАГА: getCC1101() повернув false, перевірте SPI/3.3V");
   }
 
   ELECHOUSE_cc1101.Init();
-  ELECHOUSE_cc1101.setRxBW(540.0); // максимальна смуга прийому для швидкого огляду
+  ELECHOUSE_cc1101.setRxBW(270.0); // перекриває будь-який можливий зсув частоти навколо 433.92 МГц
+  ELECHOUSE_cc1101.setMHZ(TARGET_FREQ);
   ELECHOUSE_cc1101.SetRx();
+  delay(50);
 
-  Serial.println("Сканування 300-348, 387-464 та 779-928 МГц...");
-  Serial.println("Натисніть і потримайте кнопку на ключі (2-3 секунди)...");
+  // Калібруємо середній рівень фону в кімнаті
+  long sum = 0;
+  for (int i = 0; i < 60; i++) {
+    sum += ELECHOUSE_cc1101.getRssi();
+    delay(10);
+  }
+  noiseFloor = sum / 60;
+
+  Serial.print("Частота: ");
+  Serial.print(TARGET_FREQ, 2);
+  Serial.print(" МГц | Фон: ");
+  Serial.print(noiseFloor);
+  Serial.println(" dBm");
+  Serial.println("Піднесіть плату/ключ впритул до антени і натисніть кнопку...");
 }
 
 void loop() {
-  int maxRssi = -120;
-  float peakFreq = 0.0;
+  int rssi = ELECHOUSE_cc1101.getRssi();
 
-  for (int b = 0; b < 3; b++) {
-    for (float freq = bands[b].startFreq; freq <= bands[b].endFreq; freq += STEP_FREQ) {
-      ELECHOUSE_cc1101.setMHZ(freq);
-      ELECHOUSE_cc1101.SetRx();
-      delayMicroseconds(800); // пауза для стабілізації синтезатора та RSSI
-
-      int rssi = ELECHOUSE_cc1101.getRssi();
-      if (rssi > maxRssi) {
-        maxRssi = rssi;
-        peakFreq = freq;
-      }
-    }
+  // Виводимо будь-який сплеск вище фону на 4+ dBm
+  if (rssi >= noiseFloor + TRIGGER_DELTA) {
+    Serial.print("СИГНАЛ | RSSI: ");
+    Serial.print(rssi);
+    Serial.print(" dBm (приріст: +");
+    Serial.print(rssi - noiseFloor);
+    Serial.println(" dBm)");
   }
 
-  if (maxRssi > RSSI_THRESHOLD) {
-    Serial.print("ПІК | Частота: ");
-    Serial.print(peakFreq, 2);
-    Serial.print(" МГц | RSSI: ");
-    Serial.print(maxRssi);
-    Serial.println(" dBm");
-  }
+  delay(20);
 }
