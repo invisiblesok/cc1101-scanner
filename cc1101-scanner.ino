@@ -26,11 +26,10 @@ void setup() {
   }
 
   ELECHOUSE_cc1101.Init();
-  ELECHOUSE_cc1101.setRxBW(270.0);
-  ELECHOUSE_cc1101.setFrequency(TARGET_FREQ);
+  ELECHOUSE_cc1101.setRxBW(203.0);
+  ELECHOUSE_cc1101.setMHZ(TARGET_FREQ);
   ELECHOUSE_cc1101.SetRx();
 
-  // Вимірюємо початковий шумовий фон у спокої
   long sum = 0;
   for (int i = 0; i < 50; i++) {
     sum += ELECHOUSE_cc1101.getRssi();
