@@ -23,10 +23,10 @@ jobs:
           arduino-cli core install esp32:esp32
           arduino-cli lib install "SmartRC-CC1101-Driver-Lib"
 
-      - name: Compile scanner.ino to BIN
+      - name: Compile sketch to BIN
         run: |
           mkdir -p build_out
-          arduino-cli compile --fqbn esp32:esp32:esp32 --output-dir build_out scanner.ino
+          arduino-cli compile --fqbn esp32:esp32:esp32 --output-dir build_out cc1101-scanner/cc1101-scanner.ino
           ls -la build_out
 
       - name: Upload BIN artifact
