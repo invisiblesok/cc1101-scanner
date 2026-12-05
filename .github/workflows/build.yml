@@ -1,0 +1,36 @@
+name: Build ESP32 Scanner BIN
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "**" ]
+
+jobs:
+  compile-esp32:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Arduino CLI
+        uses: arduino/setup-arduino-cli@v2
+
+      - name: Install ESP32 core and CC1101 library
+        run: |
+          arduino-cli config init
+          arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32
+          arduino-cli lib install "SmartRC-CC1101-Driver-Lib"
+
+      - name: Compile scanner.ino to BIN
+        run: |
+          mkdir -p build_out
+          arduino-cli compile --fqbn esp32:esp32:esp32 --output-dir build_out scanner.ino
+          ls -la build_out
+
+      - name: Upload BIN artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: esp32-cc1101-scanner-bin
+          path: build_out/*.bin
